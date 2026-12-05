@@ -20,6 +20,7 @@ mod config;
 mod device;
 mod inputs;
 mod mappings;
+mod test_pattern;
 mod watcher;
 
 pub static DEVICES: LazyLock<DashMap<String, Device>> = LazyLock::new(DashMap::new);

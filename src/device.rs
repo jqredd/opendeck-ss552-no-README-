@@ -72,6 +72,7 @@ pub async fn device_task(candidate: CandidateDevice, token: CancellationToken) {
 
     tokio::select! {
         _ = device_keep_alive_task(&candidate) => {},
+        _ = device_test_pattern_task(&candidate) => {},
         _ = device_suspension_task(&candidate, suspension_rx) => {},
         _ = device_flush_debouncer_task(&candidate, flush_rx) => {},
         _ = device_events_task(&candidate) => {},
@@ -139,6 +140,41 @@ pub async fn connect(candidate: &CandidateDevice) -> Result<Device, MirajazzErro
             Err(e)
         }
     }
+}
+
+/// Calibration aid, only active when `test_pattern = on` is set in ss552.conf: a few seconds
+/// after the device connects (after OpenDeck has drawn its own images) it draws a numbered
+/// picture on every device slot, bypassing the key order mapping, so the real layout is visible.
+async fn device_test_pattern_task(candidate: &CandidateDevice) {
+    if CONFIG.test_pattern {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+
+        log::info!("Drawing test pattern on {}", candidate.id);
+
+        if let Some(device) = DEVICES.get(&candidate.id) {
+            for slot in 0..crate::test_pattern::TEST_SLOTS {
+                let size = CONFIG.image_size as u32;
+
+                if let Err(err) = device
+                    .set_button_image(
+                        slot,
+                        CONFIG.image_format(),
+                        crate::test_pattern::render(slot, size),
+                    )
+                    .await
+                {
+                    log::error!("Test pattern: slot {slot} failed: {err}");
+                }
+            }
+
+            if let Err(err) = device.flush().await {
+                log::error!("Test pattern: flush failed: {err}");
+            }
+        }
+    }
+
+    // Never finish, because finishing would end the whole device task
+    std::future::pending::<()>().await;
 }
 
 /// Sends a periodic "still here" heartbeat. Devices of this family can reset themselves
