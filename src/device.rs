@@ -71,6 +71,7 @@ pub async fn device_task(candidate: CandidateDevice, token: CancellationToken) {
     FLUSH_CHANNELS.insert(candidate.id.clone(), flush_tx);
 
     tokio::select! {
+        _ = device_keep_alive_task(&candidate) => {},
         _ = device_suspension_task(&candidate, suspension_rx) => {},
         _ = device_flush_debouncer_task(&candidate, flush_rx) => {},
         _ = device_events_task(&candidate) => {},
@@ -137,6 +138,47 @@ pub async fn connect(candidate: &CandidateDevice) -> Result<Device, MirajazzErro
 
             Err(e)
         }
+    }
+}
+
+/// Sends a periodic "still here" heartbeat. Devices of this family can reset themselves
+/// (the OS then sees them disconnect and reconnect) if they don't hear from the host for a while.
+async fn device_keep_alive_task(candidate: &CandidateDevice) {
+    let seconds = CONFIG.keep_alive_seconds;
+
+    if seconds == 0 {
+        log::info!("Keep-alive heartbeat is turned off for {}", candidate.id);
+
+        // Never finish, because finishing would end the whole device task
+        std::future::pending::<()>().await;
+        return;
+    }
+
+    log::info!(
+        "Starting keep-alive task for {} (every {} seconds)",
+        candidate.id,
+        seconds
+    );
+
+    loop {
+        if let Some(device) = DEVICES.get(&candidate.id) {
+            log::debug!("Sending keep-alive to {}", candidate.id);
+
+            if let Err(err) = device.keep_alive().await {
+                log::error!("Keep-alive for {} failed: {}", candidate.id, err);
+
+                // Drop our hold on the device before handle_error removes it from the map
+                drop(device);
+
+                if !handle_error(&candidate.id, err).await {
+                    return;
+                }
+            }
+        } else {
+            return;
+        }
+
+        tokio::time::sleep(Duration::from_secs(seconds)).await;
     }
 }
 

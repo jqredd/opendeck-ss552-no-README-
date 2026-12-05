@@ -28,6 +28,8 @@ pub struct Config {
     pub usage_page: u16,
     pub usage_id: u16,
     pub protocol_version: usize,
+    /// Seconds between "still here" heartbeats sent to the device, 0 to turn them off
+    pub keep_alive_seconds: u64,
     pub image_size: usize,
     pub rotation: ImageRotation,
     pub mirror: ImageMirroring,
@@ -70,6 +72,7 @@ impl Default for Config {
             usage_page: 65440,
             usage_id: 1,
             protocol_version: 3,
+            keep_alive_seconds: 15,
             image_size: 112,
             rotation: ImageRotation::Rot180,
             mirror: ImageMirroring::None,
@@ -154,6 +157,12 @@ impl Config {
                         ["3"] => 3,
                         _ => return Err(err("protocol_version must be 2 or 3")),
                     };
+                }
+                ["keep_alive_seconds"] => {
+                    config.keep_alive_seconds = parse_num(value.first().copied())
+                        .filter(|n| *n <= 3600)
+                        .ok_or_else(|| err("keep_alive_seconds must be 0 to 3600"))?
+                        as u64;
                 }
                 ["usage_page"] => {
                     config.usage_page = parse_num(value.first().copied())
@@ -289,6 +298,7 @@ mod tests {
         let default = Config::default();
         assert_eq!(shipped.protocol_version, default.protocol_version);
         assert_eq!(shipped.image_size, default.image_size);
+        assert_eq!(shipped.keep_alive_seconds, default.keep_alive_seconds);
         assert_eq!(shipped.usage_page, default.usage_page);
         assert_eq!(shipped.usage_id, default.usage_id);
         assert_eq!(shipped.image_order, default.image_order);
@@ -300,6 +310,7 @@ mod tests {
         let c = Config::parse("# nothing here\n\n   # still nothing\n").unwrap();
         assert_eq!(c.image_size, 112);
         assert_eq!((c.usage_page, c.usage_id), (65440, 1));
+        assert_eq!(c.keep_alive_seconds, 15);
         assert_eq!(c.protocol_version, 3);
     }
 
@@ -341,6 +352,9 @@ mod tests {
         assert!(Config::parse("image_size = 4").is_err());
         assert!(Config::parse("image_size").is_err());
         assert!(Config::parse("usage_page = 70000").is_err());
+        assert!(Config::parse("keep_alive_seconds = 99999").is_err());
+        assert_eq!(Config::parse("keep_alive_seconds = 0").unwrap().keep_alive_seconds, 0);
+        assert_eq!(Config::parse("keep_alive_seconds = 30").unwrap().keep_alive_seconds, 30);
         assert_eq!(Config::parse("usage_page = 0xFF00").unwrap().usage_page, 0xFF00);
         assert!(Config::parse("protocol_version =").is_err());
     }
