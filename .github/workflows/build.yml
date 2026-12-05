@@ -1,0 +1,35 @@
+name: Build Windows plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $id = "com.unofficial.opendeck-ss552.sdPlugin"
+          New-Item -ItemType Directory -Force -Path "build/$id" | Out-Null
+          Copy-Item -Recurse assets "build/$id/assets"
+          Copy-Item manifest.json "build/$id/"
+          Copy-Item ss552.conf "build/$id/"
+          Copy-Item target/release/opendeck-ss552.exe "build/$id/opendeck-ss552-win.exe"
+          Compress-Archive -Path "build/$id" -DestinationPath "build/opendeck-ss552.plugin.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opendeck-ss552-windows
+          path: build/opendeck-ss552.plugin.zip
