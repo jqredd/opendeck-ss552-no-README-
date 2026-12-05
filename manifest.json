@@ -1,0 +1,17 @@
+{
+  "Name": "Redragon SS-552",
+  "Description": "Unofficial device support plugin for the Redragon SS-552 stream controller (0200:3001)",
+  "Author": "Unofficial community plugin",
+  "Version": "0.1.0",
+  "PluginUUID": "com.unofficial.opendeck-ss552",
+  "CodePathLin": "opendeck-ss552-linux",
+  "CodePathWin": "opendeck-ss552-win.exe",
+  "Icon": "assets/icon",
+  "Category": "Hardware",
+  "OS": [
+    { "Platform": "linux" },
+    { "Platform": "windows", "MinimumVersion": "10" }
+  ],
+  "Actions": [],
+  "DeviceNamespace": "52"
+}
