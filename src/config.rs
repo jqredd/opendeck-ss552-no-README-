@@ -14,6 +14,9 @@ use crate::mappings::{ENCODER_COUNT, KEY_COUNT};
 /// Number of image slots the device has (keys plus touch strip segments).
 const MAX_SLOTS: usize = 15;
 
+/// OpenDeck positions for the pictures above the knobs are sent as `STRIP_BASE` + knob number.
+pub const STRIP_BASE: u8 = 100;
+
 /// What a raw input code coming from the device means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
@@ -40,6 +43,8 @@ pub struct Config {
     pub mirror: ImageMirroring,
     /// `image_order[opendeck_key]` is the slot on the device that key's image is sent to
     pub image_order: [u8; KEY_COUNT],
+    /// `strip_slots[knob]` is the slot on the device that the picture above that knob goes to
+    pub strip_slots: [u8; ENCODER_COUNT],
     pub inputs: HashMap<u8, Input>,
 }
 
@@ -84,6 +89,7 @@ impl Default for Config {
             rotation: ImageRotation::Rot180,
             mirror: ImageMirroring::None,
             image_order,
+            strip_slots: [0, 1, 2, 3],
             inputs,
         }
     }
@@ -100,7 +106,13 @@ impl Config {
     }
 
     /// Converts an OpenDeck key index to the slot on the device
+    ///
+    /// Keys at or above `STRIP_BASE` are the pictures above the knobs (`STRIP_BASE` + knob).
     pub fn opendeck_to_device(&self, key: u8) -> u8 {
+        if key >= STRIP_BASE {
+            let knob = (key - STRIP_BASE) as usize;
+            return self.strip_slots.get(knob).copied().unwrap_or(0);
+        }
         self.image_order.get(key as usize).copied().unwrap_or(key)
     }
 
@@ -213,6 +225,23 @@ impl Config {
                         ["both"] => ImageMirroring::Both,
                         _ => return Err(err("mirror must be none, x, y or both")),
                     };
+                }
+                ["strip_slots"] => {
+                    if value.len() != ENCODER_COUNT {
+                        return Err(err(&format!(
+                            "strip_slots needs exactly {ENCODER_COUNT} numbers"
+                        )));
+                    }
+                    let mut slots = [0u8; ENCODER_COUNT];
+                    for (i, v) in value.iter().enumerate() {
+                        let slot = parse_num(Some(v))
+                            .filter(|s| (*s as usize) < MAX_SLOTS)
+                            .ok_or_else(|| {
+                                err(&format!("strip_slots values must be 0 to {}", MAX_SLOTS - 1))
+                            })?;
+                        slots[i] = slot as u8;
+                    }
+                    config.strip_slots = slots;
                 }
                 ["image_order"] => {
                     if value.len() != KEY_COUNT {
@@ -347,6 +376,16 @@ mod tests {
         assert_eq!(c.inputs.get(&0xA0), Some(&Input::EncoderTwist(2, -1)));
         assert_eq!(c.inputs.get(&0x40), Some(&Input::EncoderPress(1)));
         assert_eq!(c.inputs.get(&0x01), None);
+    }
+
+    #[test]
+    fn strip_slots_default_and_validation() {
+        let c = Config::default();
+        assert_eq!(c.opendeck_to_device(STRIP_BASE + 2), 2);
+        let custom = Config::parse("strip_slots = 1 2 3 4").unwrap();
+        assert_eq!(custom.opendeck_to_device(STRIP_BASE), 1);
+        assert!(Config::parse("strip_slots = 1 2 3").is_err());
+        assert!(Config::parse("strip_slots = 1 2 3 15").is_err());
     }
 
     #[test]

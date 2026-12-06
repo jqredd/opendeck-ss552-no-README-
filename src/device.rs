@@ -354,7 +354,14 @@ pub async fn handle_set_image(device: &Device, evt: SetImageEvent) -> Result<(),
                 return Ok(());
             }
 
-            let image = load_from_memory_with_format(body.as_slice(), image::ImageFormat::Jpeg)?;
+            let mut image =
+                load_from_memory_with_format(body.as_slice(), image::ImageFormat::Jpeg)?;
+            if position >= crate::config::STRIP_BASE {
+                // The pictures above the knobs are wider than tall, so crop the middle square
+                let (w, h) = (image.width(), image.height());
+                let side = w.min(h);
+                image = image.crop_imm((w - side) / 2, (h - side) / 2, side, side);
+            }
             log::info!(
                 "Image for button {} -> slot {}",
                 position,

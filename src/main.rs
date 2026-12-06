@@ -52,12 +52,22 @@ impl global_events::GlobalEventHandler for GlobalEventHandler {
     }
 
     async fn device_plugin_set_image(&self, event: SetImageEvent) -> OpenActionResult<()> {
-        log::debug!("Asked to set image: {:#?}", event);
+        let mut event = event;
+        log::debug!(
+            "Asked to set image: controller={:?} position={:?} has_image={}",
+            event.controller,
+            event.position,
+            event.image.is_some()
+        );
 
-        // Skip knobs images
+        // Pictures above the knobs go to the strip. Clearing them is ignored.
         if event.controller == Some("Encoder".to_string()) {
-            log::debug!("Looks like a knob, no need to set image");
-            return Ok(());
+            match (event.position, event.image.is_some()) {
+                (Some(knob), true) if (knob as usize) < mappings::ENCODER_COUNT => {
+                    event.position = Some(config::STRIP_BASE + knob);
+                }
+                _ => return Ok(()),
+            }
         }
 
         let id = event.device.clone();
