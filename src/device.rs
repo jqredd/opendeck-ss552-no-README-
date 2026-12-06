@@ -355,6 +355,11 @@ pub async fn handle_set_image(device: &Device, evt: SetImageEvent) -> Result<(),
             }
 
             let image = load_from_memory_with_format(body.as_slice(), image::ImageFormat::Jpeg)?;
+            log::info!(
+                "Image for button {} -> slot {}",
+                position,
+                CONFIG.opendeck_to_device(position)
+            );
             device
                 .set_button_image(
                     CONFIG.opendeck_to_device(position),

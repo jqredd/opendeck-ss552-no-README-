@@ -231,6 +231,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Load ss552.conf now, so that any problem with it shows up at the top of the log
     std::sync::LazyLock::force(&config::CONFIG);
+    log::info!(
+        "opendeck-ss552 v{} starting, image_order={:?}",
+        env!("CARGO_PKG_VERSION"),
+        config::CONFIG.image_order
+    );
 
     tokio::select! {
         _ = connect() => {},
