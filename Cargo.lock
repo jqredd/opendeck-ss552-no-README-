@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "opendeck-ss552"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "async-hid",
  "blake3",

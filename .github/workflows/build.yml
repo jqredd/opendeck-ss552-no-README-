@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -33,3 +36,14 @@ jobs:
         with:
           name: opendeck-ss552-windows
           path: build/opendeck-ss552.plugin.zip
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content manifest.json | ConvertFrom-Json).Version
+          $tag = "v$v"
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          gh release create $tag "build/opendeck-ss552.plugin.zip" --title "OpenDeck SS-552 plugin $v" --notes "Windows build of the SS-552 plugin."
