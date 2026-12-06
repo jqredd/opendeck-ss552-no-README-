@@ -16,6 +16,10 @@ pub fn process_input(input: u8, state: u8) -> Result<DeviceInput, MirajazzError>
         Some(Input::Key(index)) => Ok(read_button_press(*index, state)),
         Some(Input::EncoderPress(index)) => Ok(read_encoder_press(*index, state)),
         Some(Input::EncoderTwist(index, direction)) => Ok(read_encoder_twist(*index, *direction)),
+        None if matches!(input, 0x42 | 0x43) => {
+            // Touch strip: release-only events, not supported yet
+            Err(MirajazzError::BadData)
+        }
         None => {
             log::warn!(
                 "UNMAPPED INPUT: code=0x{input:02X} state=0x{state:02X} (add a `key`, `press` or `twist` line to ss552.conf)"

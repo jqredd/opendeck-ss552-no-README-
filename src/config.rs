@@ -11,6 +11,9 @@ use mirajazz::types::{ImageFormat, ImageMirroring, ImageMode, ImageRotation};
 
 use crate::mappings::{ENCODER_COUNT, KEY_COUNT};
 
+/// Number of image slots the device has (keys plus touch strip segments).
+const MAX_SLOTS: usize = 15;
+
 /// What a raw input code coming from the device means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
@@ -65,10 +68,9 @@ impl Default for Config {
             inputs.insert(code, Input::EncoderPress(encoder));
         }
 
-        let mut image_order = [0u8; KEY_COUNT];
-        for (i, slot) in image_order.iter_mut().enumerate() {
-            *slot = i as u8;
-        }
+        // Measured with the test pattern: the top row is slots 10 11 12 13 0 and the
+        // bottom row is slots 5 to 9. Slots 1 to 4 are the touch strip.
+        let image_order: [u8; KEY_COUNT] = [10, 11, 12, 13, 0, 5, 6, 7, 8, 9];
 
         Self {
             usage_page: 65440,
@@ -219,9 +221,9 @@ impl Config {
                     let mut order = [0u8; KEY_COUNT];
                     for (i, v) in value.iter().enumerate() {
                         let slot = parse_num(Some(v))
-                            .filter(|s| (*s as usize) < KEY_COUNT)
+                            .filter(|s| (*s as usize) < MAX_SLOTS)
                             .ok_or_else(|| {
-                                err(&format!("image_order values must be 0 to {}", KEY_COUNT - 1))
+                                err(&format!("image_order values must be 0 to {}", MAX_SLOTS - 1))
                             })?;
                         order[i] = slot as u8;
                     }
@@ -349,7 +351,8 @@ mod tests {
         assert_eq!(ok.opendeck_to_device(0), 5);
         assert_eq!(ok.opendeck_to_device(9), 4);
         assert!(Config::parse("image_order = 0 1 2").is_err());
-        assert!(Config::parse("image_order = 0 1 2 3 4 5 6 7 8 10").is_err());
+        assert!(Config::parse("image_order = 0 1 2 3 4 5 6 7 8 14").is_ok());
+        assert!(Config::parse("image_order = 0 1 2 3 4 5 6 7 8 15").is_err());
     }
 
     #[test]
