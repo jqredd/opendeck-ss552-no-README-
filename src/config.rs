@@ -68,9 +68,9 @@ impl Default for Config {
             inputs.insert(code, Input::EncoderPress(encoder));
         }
 
-        // Measured with the test pattern: the top row is slots 10 11 12 13 0 and the
-        // bottom row is slots 5 to 9. Slots 1 to 4 are the touch strip.
-        let image_order: [u8; KEY_COUNT] = [10, 11, 12, 13, 0, 5, 6, 7, 8, 9];
+        // Measured with the test pattern: the top row is slots 10 11 12 13 14 and the
+        // bottom row is slots 5 to 9. Slots 0 to 4 are the touch strip.
+        let image_order: [u8; KEY_COUNT] = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9];
 
         Self {
             usage_page: 65440,

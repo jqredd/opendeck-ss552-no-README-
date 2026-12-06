@@ -5,7 +5,7 @@ use image::{DynamicImage, Rgb, RgbImage};
 
 /// How many device slots to draw on: 0-9 are the ten LCD keys, 10-13 are in case the
 /// touch strip is addressed as extra slots
-pub const TEST_SLOTS: u8 = 14;
+pub const TEST_SLOTS: u8 = 15;
 
 // 3 wide by 5 tall, one string of rows per digit
 const FONT: [[&str; 5]; 10] = [
