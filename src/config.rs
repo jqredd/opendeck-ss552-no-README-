@@ -54,8 +54,10 @@ impl Default for Config {
             inputs.insert(i as u8 + 1, Input::Key(i));
         }
 
-        // Knob rotation, extending the pattern used by the 3-knob N3/AKP03 devices (guess)
-        for (encoder, (left, right)) in [(0x90, 0x91), (0x50, 0x51), (0x60, 0x61), (0x70, 0x71)]
+        // Knob rotation, measured on the SS-552 (knobs left to right). Which code of each
+        // pair is "left" follows the N3/AKP03 convention (lower code = left); if a dial
+        // turns the wrong way in OpenDeck, swap the pair with `twist` lines in ss552.conf.
+        for (encoder, (left, right)) in [(0xA0, 0xA1), (0x50, 0x51), (0x90, 0x91), (0x70, 0x71)]
             .into_iter()
             .enumerate()
         {
@@ -63,8 +65,8 @@ impl Default for Config {
             inputs.insert(right, Input::EncoderTwist(encoder, 1));
         }
 
-        // Knob push, again extending the N3/AKP03 pattern (guess)
-        for (encoder, code) in [0x33u8, 0x35, 0x34, 0x36].into_iter().enumerate() {
+        // Knob push, measured on the SS-552 (knobs left to right)
+        for (encoder, code) in [0x37u8, 0x35, 0x33, 0x36].into_iter().enumerate() {
             inputs.insert(code, Input::EncoderPress(encoder));
         }
 
@@ -297,7 +299,9 @@ mod tests {
         for i in 0..KEY_COUNT {
             assert_eq!(c.inputs.get(&(i as u8 + 1)), Some(&Input::Key(i)));
         }
-        assert_eq!(c.inputs.get(&0x90), Some(&Input::EncoderTwist(0, -1)));
+        assert_eq!(c.inputs.get(&0xA0), Some(&Input::EncoderTwist(0, -1)));
+        assert_eq!(c.inputs.get(&0x90), Some(&Input::EncoderTwist(2, -1)));
+        assert_eq!(c.inputs.get(&0x37), Some(&Input::EncoderPress(0)));
         assert_eq!(c.inputs.get(&0x71), Some(&Input::EncoderTwist(3, 1)));
         assert_eq!(c.inputs.get(&0x36), Some(&Input::EncoderPress(3)));
         // No two inputs may share a code
